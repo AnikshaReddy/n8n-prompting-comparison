@@ -1,0 +1,427 @@
+{
+  "name": "Prompting Techniques Comparison",
+  "nodes": [
+    {
+      "parameters": {
+        "modelName": "=models/gemini-3-flash-preview",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -288,
+        -336
+      ],
+      "id": "4338b980-7f07-4746-ada6-475c67fa9f0c",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "GqgqUPhUjTjx71S8",
+          "name": "Google Gemini(PaLM) Api account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -304,
+        -80
+      ],
+      "id": "addf01f0-d386-430f-b04d-238e61bbfa53",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "yXnOLrDz96UoG6aY",
+          "name": "Google Gemini(PaLM) Api account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Solve the following mathematical word problem.\n\nProblem:\n{{ $('Form Trigger').item.json['Word Problem'] }}\n\nGive only the final numerical answer.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -288,
+        -448
+      ],
+      "id": "f3fac5d9-0b3d-4afd-b967-f3e699fcb81e",
+      "name": "Plain Prompt"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "Act as a highly accurate mathematics teacher.\n\nSolve the following word problem. Carefully understand the quantities and identify the correct mathematical operation.\n\nProblem:\n{{ $('On form submission').item.json['Word Problem'] }}\n\nFollow these instructions:\n1. Read the complete problem.\n2. Identify all given values.\n3. Determine what needs to be calculated.\n4. Use the appropriate mathematical formula or operation.\n5. Calculate the answer.\n6. Check that the answer makes mathematical sense.\n\nImportant:\n- Never return 0 unless 0 is genuinely the correct answer.\n- Never skip the calculation.\n- Do not invent missing values.\n- Return the final numerical answer clearly.\nOutput format:\nFinal answer: [number]",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -304,
+        -192
+      ],
+      "id": "fc0327fb-2a73-4711-9dc2-31ad9f1ccbad",
+      "name": "Role based"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -320,
+        208
+      ],
+      "id": "1e45b137-f442-46e2-8589-3f81f2465ad4",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "yXnOLrDz96UoG6aY",
+          "name": "Google Gemini(PaLM) Api account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\nYou are an expert mathematics problem solver.\n\nSolve the following mathematical word problem carefully.\n\nProblem:\n{{ $('Form Trigger').item.json['Word Problem'] }}\n\nFollow these steps:\n\n1. Understand the information given in the problem.\n2. Identify the mathematical operation required.\n3. Perform the calculation accurately.\n4. Verify your final answer.\n\nProvide a brief explanation of your calculation.\n\nAt the end, write your answer in this exact format:\n\nFinal answer: [numerical answer]\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -320,
+        96
+      ],
+      "id": "e763cec7-d00c-40d1-8242-33a71add74e1",
+      "name": "Step by Step"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        48,
+        -368
+      ],
+      "id": "9a43ea89-2e14-490f-a1cd-d34a8456511d",
+      "name": "Merge"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        128,
+        -96
+      ],
+      "id": "b99a5633-606a-459c-abea-db59ccc9e5ab",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.item.json;\n\nfunction extractAnswer(value) {\n  if (value === undefined || value === null) return null;\n\n  const text = String(value);\n  const match = text.match(/ANSWER\\s*:\\s*([-+]?\\d+(?:\\.\\d+)?)/i);\n\n  if (match) return Number(match[1]);\n\n  const numbers = text.match(/[-+]?\\d+(?:\\.\\d+)?/g);\n  return numbers ? Number(numbers[numbers.length - 1]) : null;\n}\n\nconst correct = extractAnswer(data[\"Correct Answer\"]);\nconst plain = extractAnswer(data.plain_based);\nconst role = extractAnswer(data.role_based);\nconst step = extractAnswer(data.step_by_step);\n\nfunction score(answer) {\n  return answer !== null &&\n    correct !== null &&\n    Math.abs(answer - correct) < 0.000001 ? 1 : 0;\n}\n\nreturn {\n  json: {\n    problem: data[\"Word Problem\"],\n    correct: correct,\n    plain_based: plain,\n    role_based: role,\n    step_by_step: step,\n    plain_score: score(plain),\n    role_score: score(role),\n    step_by_step_score: score(step)\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        -96
+      ],
+      "id": "31b37959-75d9-4307-8203-2f9444636b51",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "wGKjgq7Qz8oCp426",
+          "mode": "list",
+          "cachedResultName": "Prompting_Comparison_Results",
+          "cachedResultUrl": "/projects/yMTlFXZZ97ni7bUO/datatables/wGKjgq7Qz8oCp426"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "correct": "={{ $json.correct }}",
+            "problem": "={{ $json.problem}}",
+            "plain_based": "={{ $json.plain_based }}\n",
+            "role_based": "={{ $json.role_based }}\n",
+            "step_by_step": "=\t{{ $json.step_by_step }}\n",
+            "plain_score": "={{ $json.plain_score }}",
+            "role_score": "={{ $json.role_score }}",
+            "step_by_step_score": "={{ $json.step_by_step_score }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "problem",
+              "displayName": "problem",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "correct",
+              "displayName": "correct",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "plain_based",
+              "displayName": "plain_based",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "role_based",
+              "displayName": "role_based",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "step_by_step",
+              "displayName": "step_by_step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "plain_score",
+              "displayName": "plain_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "role_score",
+              "displayName": "role_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "step_by_step_score",
+              "displayName": "step_by_step_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        -96
+      ],
+      "id": "7b266040-b606-42dd-af05-87faac3d6674",
+      "name": "Insert row"
+    },
+    {
+      "parameters": {
+        "formTitle": "Prompting Comparison Test",
+        "formDescription": "Compare three AI prompting techniques",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Problem Number"
+            },
+            {
+              "fieldLabel": "Word Problem",
+              "fieldType": "textarea"
+            },
+            {
+              "fieldLabel": "Correct Answer"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -816,
+        -192
+      ],
+      "id": "3f3c539c-1027-4ce9-97fd-57bc52f91722",
+      "name": "Form Trigger",
+      "webhookId": "49080a59-4941-4f9d-87a0-33c9495274c2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Plain Prompt",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Role based",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plain Prompt": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Step by Step",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Role based": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Step by Step": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "Plain Prompt",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Role based",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Step by Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "daa03ae1-39cf-4b45-84ab-f645db0e5c3d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f5c5f628219726383f68cfc57e8871c73f913ad5d97b038dd209036c57e38b4a"
+  },
+  "nodeGroups": [],
+  "id": "63g19nPomgXoLevP",
+  "tags": []
+}
